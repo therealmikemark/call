@@ -43,7 +43,8 @@
 </div>
 <script>
   var COLORS = {"Voicemail confirms": "#D9EAD3", "Talked": "#B7E1CD", "Has it handled": "#B7E1CD", "Callback": "#C9DAF8",
-                "Not interested": "#FCE5CD", "No answer": "#FFF2CC", "Left voicemail": "#FFF2CC", "Wrong number": "#EFEFEF", "Bad number": "#EFEFEF"};
+                "Not interested": "#FCE5CD", "No answer": "#FFF2CC", "Left voicemail": "#FFF2CC", "Wrong number": "#EFEFEF", "Bad number": "#EFEFEF",
+                "Disconnected": "#EFEFEF", "Suspended": "#F4CCCC", "Can't complete": "#F4CCCC"};
   var hash = location.hash.slice(1);
   var parts = hash.split("&");
   var params = new URLSearchParams(parts.slice(1).join("&"));
@@ -65,6 +66,10 @@
   }
 
   var chosen = "";  // The result on the sheet for this number; a note or Quality convo is saved along with it
+  // The result already saved from this page for this dial (kept through a reload). Sending it again is a re-save
+  // (a note, Quality convo), not a new call: the sheet only counts a second Can't complete from a new dial.
+  var savedKey = "saved:" + hash;
+  function savedResult() { try { return sessionStorage.getItem(savedKey) || ""; } catch (e) { return ""; } }
 
   function showResults(list, current) {
     chosen = current || "";
@@ -84,12 +89,13 @@
 
   function saveResult(result, button) {
     status.textContent = "Saving...";
-    send({action: "result", result: result, note: document.getElementById("note").value,
+    send({action: "result", result: result, resave: result === savedResult(), note: document.getElementById("note").value,
           quality: document.getElementById("quality").checked})
       .then(function (data) {
         Array.prototype.forEach.call(document.querySelectorAll("#results button"), function (b) { b.className = ""; });
         button.className = "on";
         chosen = result;
+        try { sessionStorage.setItem(savedKey, result); } catch (e) {}
         document.getElementById("note").value = "";  // So saving again doesn't add the note twice
         status.textContent = data.saved ? "Saved ✓ " + result : "Saved to the row, but this number isn't on the Contacts tab";
       })
